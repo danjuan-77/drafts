@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [{ "type": "command", "command": "sh '/Users/kevintu/Documents/00-Projects/00-Drafts/.agents/hooks/session-hook.sh' start", "timeout": 10 }]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [{ "type": "command", "command": "sh '/Users/kevintu/Documents/00-Projects/00-Drafts/.agents/hooks/session-hook.sh' stop", "timeout": 10 }]
+      }
+    ]
+  }
+}
