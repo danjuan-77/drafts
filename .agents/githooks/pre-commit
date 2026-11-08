@@ -1,0 +1,5 @@
+#!/bin/sh
+# Reject whitespace errors and staged changes that break .agents/DOCS.md rules.
+set -eu
+git diff --cached --check
+python3 .agents/bin/check.py --staged

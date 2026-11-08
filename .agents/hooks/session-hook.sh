@@ -1,40 +1,73 @@
 #!/bin/sh
-# Shared Claude Code / Codex hook. Usage: session-hook.sh start|stop (hook JSON on stdin).
+# Shared Claude Code / Codex hook. Usage: session-hook.sh start|stop <claude|codex> (hook JSON on stdin).
+# start: print this session's key, its bound dir if resumed, and the workspace report.
+# stop:  check the dirs bound to this session (block once on failure), then commit them.
+# Rules and timing: .agents/DOCS.md
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
+event=${1:?event} tool=${2:?tool}
 input=$(cat)
 sid=$(printf %s "$input" | jq -r '.session_id // empty')
 [ -n "$sid" ] || exit 0
+key="$tool:$sid"
 state="${TMPDIR:-/tmp}/drafts-session"
 mkdir -p "$state"
 marker="$state/$sid"
+cd "$root"
 
-case "${1:-}" in
+bound=""
+for f in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-*/.session; do
+  [ -f "$f" ] && grep -qxF "$key" "$f" && bound="$bound${bound:+
+}${f%/.session}"
+done
+
+case "$event" in
 start)
   touch "$marker"
-  echo "今天是 $(date +%F)。按 AGENTS.md：先运行 .agents/bin/new-session.sh <会话名称> 建会话目录（续接已有会话则沿用原目录）。"
-  echo "最近的会话目录："
-  find "$root" -mindepth 1 -maxdepth 1 -type d -name '20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-*' -exec basename {} \; | sort | tail -5
+  echo "本会话标识：$key"
+  if [ -n "$bound" ]; then
+    echo "本会话已绑定会话目录：$(echo $bound)，继续在那里工作。"
+  else
+    echo "收到第一个实质请求后运行：.agents/bin/new-session.sh <会话名称> ${key}（续接旧话题时把名称换成已有的会话目录名）。"
+  fi
+  echo "SUMMARY 格式和写作规则：.agents/DOCS.md"
+  python3 .agents/bin/check.py || true
   ;;
 stop)
-  [ -f "$marker" ] || exit 0
   [ "$(printf %s "$input" | jq -r '.stop_hook_active // false')" = false ] || exit 0
   problems=""
-  done_summary=$(find "$root" -mindepth 2 -maxdepth 2 -path "$root/20*-*/SUMMARY.md" -newer "$marker" -exec grep -L '（待填写）' {} + 2>/dev/null || true)
-  if [ -z "$done_summary" ]; then
-    problems="
-- 本次会话还没有写好 SUMMARY.md：用 .agents/bin/new-session.sh <会话名称> 建目录（或沿用已有目录），把所有（待填写）替换成实际内容。"
+  if [ -z "$bound" ]; then
+    problems="本会话还没有绑定会话目录：运行 .agents/bin/new-session.sh <会话名称> ${key}，再按 .agents/DOCS.md 写 SUMMARY.md。"
+  else
+    old_ifs=$IFS; IFS='
+'
+    # shellcheck disable=SC2086 # split the newline-separated dir list
+    set -- $bound
+    IFS=$old_ifs
+    report=$(python3 .agents/bin/check.py "$@") || problems="$report"
   fi
-  stray=$(find "$root" -mindepth 1 -maxdepth 1 -newer "$marker" ! -name '.*' ! -name AGENTS.md ! -name '20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-*' -exec basename {} \;)
-  if [ -n "$stray" ]; then
-    problems="$problems
-- 根目录有本次会话新增或改动的非会话条目，请移进会话目录的 assets/ 或 agent_scratch/：$(echo $stray)"
+  if [ -f "$marker" ]; then
+    stray=$(find . -mindepth 1 -maxdepth 1 -newer "$marker" ! -name '.*' ! -name AGENTS.md ! -name '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-*' -exec basename {} \;)
+    [ -z "$stray" ] || problems="$problems${problems:+
+}根目录有本次会话新增的条目，请移进会话目录的 assets/ 或 agent_scratch/：$(echo $stray)"
   fi
-  [ -n "$problems" ] || exit 0
-  jq -n --arg r "收尾检查未通过：$problems" '{decision: "block", reason: $r}'
+  if [ -n "$problems" ]; then
+    jq -n --arg r "收尾检查未通过：
+$problems" '{decision: "block", reason: $r}'
+    exit 0
+  fi
+  for dir in "$@"; do
+    [ -n "$(git status --porcelain -- "$dir")" ] || continue
+    tries=0
+    until git add -- "$dir" && git commit -q -m "docs(session): ${dir#????-??-??-}" -- "$dir" >/dev/null 2>&1; do
+      tries=$((tries + 1))
+      [ "$tries" -lt 3 ] || { echo "auto-commit failed: $dir" >&2; break; }
+      sleep 1
+    done
+  done
   ;;
 *)
-  echo "usage: $0 start|stop" >&2
+  echo "usage: $0 start|stop <claude|codex>" >&2
   exit 2
   ;;
 esac
