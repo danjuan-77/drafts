@@ -4,8 +4,8 @@
 
 ## 常驻规则
 
-- **每次对话一个会话目录**：`YYYY-MM-DD-<会话名称>/`，名称用中文，不超过 10 个字，里面有 `SUMMARY.md`、`assets/`、`agent_scratch/`。收到第一个实质请求后，运行 SessionStart 提示的 `new-session.sh` 命令建目录并绑定本会话；续接旧话题时绑定已有目录。
-- **新文件都放进会话目录**：附件和要保留的产出放 `assets/`，临时文件放 `agent_scratch/`。根目录只放 `AGENTS.md` 和隐藏配置。
+- **每次对话一个会话目录**：`chats/YYYY-MM/MM-DD-<会话名称>/`，名称用中文，不超过 10 个字，里面有 `SUMMARY.md`、`assets/`、`.scratch/`。收到第一个实质请求后，运行 SessionStart 提示的 `new-session.sh` 命令建目录并绑定本会话；续接时传入完整会话路径，旧的日期目录名也能解析到新路径。
+- **新文件放置**：附件和要保留的产出放会话的 `assets/`，临时文件放会话的 `.scratch/`；跨会话维护和验证使用根目录 `.scratch/`。根目录只放 `AGENTS.md`、`chats/` 和隐藏条目；所有 `.scratch/` 都不提交。
 - **SUMMARY.md 按[文档规范](.agents/DOCS.md)写**：结论有变化就更新；问题解决后把状态改成「已完成」。
 - **上次没收尾的会话**：SessionStart 会把它们列出来。回到原会话续接，或者把状态标成「搁置」；不要在新会话里替它补总结。
 - **git 只在本地留档，主分支 `main`**：会话目录由 Stop hook 在检查通过后自动提交。改了 `AGENTS.md`、`.agents/` 或 hooks 配置，验证后手动提交（Conventional Commits）。push 前必须先确认。

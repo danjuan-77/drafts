@@ -12,9 +12,12 @@
 | `.agents/DOCS.md`（本文件） | 文档格式、写作规则、检查规则 | 某次会话的具体内容 |
 | 脚本头部注释 | 脚本怎么用、做什么 | 规则本身（链接本文件） |
 | `SUMMARY.md` | 这次会话的结论、背景和产出 | 推理过程、附件内容的复制 |
-| `assets/` | 用户给的文件、需要保留的产出 | 临时文件（放 `agent_scratch/`） |
+| 会话的 `assets/` | 用户给的文件、需要保留的产出 | 临时文件（放会话的 `.scratch/`） |
+| 根目录 `.scratch/` | 跨会话维护、迁移和验证的临时文件 | 会话附件和要保留的产出 |
 
-日期和会话名称已经在目录名里，SUMMARY 正文不重复。不建索引文件：目录名和状态行就是索引，汇总交给 `check.py`。
+会话路径为 `chats/YYYY-MM/MM-DD-<名称>/`，日期由月目录和会话目录共同组成，SUMMARY 正文不重复。会话里保留 `assets/` 和 `.scratch/`；根目录也有 `.scratch/`，Git 在任意层级忽略它。不建索引文件：目录名和状态行就是索引，汇总交给 `check.py`。
+
+新建：`.agents/bin/new-session.sh <名称> <工具:会话标识>`。续接：传入 `chats/YYYY-MM/MM-DD-<名称>`；已迁移的 `YYYY-MM-DD-<名称>` 旧参数也解析到同一个会话。路径必须位于本仓库的 `chats/` 下，拒绝越界路径和无效日期。
 
 ## SUMMARY.md 格式
 
@@ -60,6 +63,8 @@
 | 文件 | 作用 |
 |---|---|
 | `.agents/bin/new-session.sh` | 建会话目录，写 SUMMARY 模板，把会话标识写入 `.session` |
+| `.agents/bin/sessions.py` | 统一解析路径、日期、创建、绑定查找；prepare 补齐不随 Git 保留的空目录 |
+| `.agents/tests/test-layout.py` | 在根目录 `.scratch/` 的隔离仓库验证目录与 hooks；运行后清理测试夹具 |
 | `.agents/bin/check.py` | 按下面的规则表检查，只报告，不改文件 |
 | `.agents/hooks/session-hook.sh` | Claude Code（`.claude/settings.json`）和 Codex（`.codex/hooks.json`）共用的 hook 脚本 |
 | `.agents/githooks/pre-commit` | git 提交前检查（需要先运行 `git config core.hooksPath .agents/githooks`） |
@@ -68,7 +73,7 @@
 
 | 时机 | 检查范围 | 结果 |
 |---|---|---|
-| SessionStart | 整个讨论区 | 报告问题、未完成的会话（附续接命令）、未提交的改动，不拦截 |
+| SessionStart | 整个讨论区 | 先补齐空的 `assets/`、`.scratch/`，再报告问题、未完成会话和改动；保留正文及绑定 |
 | Stop（每轮结束） | 本会话绑定的目录，以及本会话在根目录新增的条目 | 不通过就让 agent 补一次；通过就自动提交会话目录 |
 | git pre-commit | 本次暂存涉及的会话目录，加上 `git diff --cached --check` | 不通过就拒绝提交 |
 | 手动运行 `python3 .agents/bin/check.py [会话目录…]` | 不带参数时检查全部 | 和 SessionStart 相同 |
@@ -77,16 +82,18 @@
 
 | 编号 | 级别 | 规则 |
 |---|---|---|
-| D1 | 错误 | 会话目录名是 `YYYY-MM-DD-<名称>`，名称不超过 10 个字，目录里有 `SUMMARY.md` |
+| D1 | 错误 | 会话路径是 `chats/YYYY-MM/MM-DD-<名称>`，日期有效且两层月份一致，名称不超过 10 个字，目录里有 `SUMMARY.md`、`assets/`、`.scratch/` |
 | F1 | 错误 | 第 1 行是 `# <标题>`，第 2、5 行是空行，第 3 行状态、第 4 行类型取值合法，且全文各只出现一次 |
 | F2 | 错误 | 章节符合上文的格式要求；代码块里的 `##` 不算章节 |
 | F3 | 错误 | 没有残留的「（待填写）」 |
 | L1 | 错误 | 相对链接和图片指向的文件存在（不检查网址和 `#锚点`） |
-| R1 | 错误 | 根目录只有 `AGENTS.md`、隐藏条目和会话目录 |
+| R1 | 错误 | 根目录只有 `AGENTS.md`、`chats/` 和隐藏条目；`chats/` 下只有有效的月目录，月目录下只有有效会话；根目录和会话不得有 `agent_scratch/` |
 | W1 | 警告 | 结论超过 300 字，或 `AGENTS.md` 超过 1500 字 |
 | A1 | 警告 | `assets/` 里有超过 10MB 的文件，考虑不放进 git |
 | S1 | 警告 | 会话目录没有 `.session`，无法给出续接命令 |
 
 ### 修改规则
 
-先改本文件，再改 `check.py`，两处改动放在同一个提交里。如果改的是 SUMMARY 格式，就把 `check.py` 里的 `FORMAT_ADOPTED` 改成当天的日期。早于这个日期的会话不再检查，也不要回头去改它们。
+验证命令：`python3 .agents/tests/test-layout.py`、`python3 .agents/bin/check.py`、`ruff check .agents/bin .agents/tests`。hook 的启动标记保存在根目录 `.scratch/session-hooks/`；检查器只读，补齐空目录由 SessionStart 调用 prepare 完成。
+
+先改本文件，再改 `check.py`，两处改动放在同一个提交里。如果改的是 SUMMARY 正文格式，就把 `FORMAT_ADOPTED` 改成当天的日期；早于这个日期的正文不再检查。目录布局规则适用于所有会话，不能因日期早而跳过。

@@ -10,23 +10,21 @@ input=$(cat)
 sid=$(printf %s "$input" | jq -r '.session_id // empty')
 [ -n "$sid" ] || exit 0
 key="$tool:$sid"
-state="${TMPDIR:-/tmp}/drafts-session"
-mkdir -p "$state"
-marker="$state/$sid"
 cd "$root"
-
-bound=""
-for f in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-*/.session; do
-  [ -f "$f" ] && grep -qxF "$key" "$f" && bound="$bound${bound:+
-}${f%/.session}"
-done
+bound=$(python3 .agents/bin/sessions.py bound "$key")
+if [ "$event" = start ]; then
+  python3 .agents/bin/sessions.py prepare >/dev/null
+fi
+state="$root/.scratch/session-hooks"
+mkdir -p "$state"
+marker="$state/$tool-$sid"
 
 case "$event" in
 start)
   touch "$marker"
   echo "本会话标识：$key"
   if [ -n "$bound" ]; then
-    echo "本会话已绑定会话目录：$(echo $bound)，继续在那里工作。"
+    printf '本会话已绑定会话目录：%s，继续在那里工作。\n' "$bound"
   else
     echo "收到第一个实质请求后运行：.agents/bin/new-session.sh <会话名称> ${key}（续接旧话题时把名称换成已有的会话目录名）。"
   fi
@@ -47,9 +45,9 @@ stop)
     report=$(python3 .agents/bin/check.py "$@") || problems="$report"
   fi
   if [ -f "$marker" ]; then
-    stray=$(find . -mindepth 1 -maxdepth 1 -newer "$marker" ! -name '.*' ! -name AGENTS.md ! -name '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-*' -exec basename {} \;)
+    stray=$(find . -mindepth 1 -maxdepth 1 -newer "$marker" ! -name '.*' ! -name AGENTS.md ! -name chats -exec basename {} \;)
     [ -z "$stray" ] || problems="$problems${problems:+
-}根目录有本次会话新增的条目，请移进会话目录的 assets/ 或 agent_scratch/：$(echo $stray)"
+}根目录有本次会话新增的条目，请移进会话目录的 assets/ 或 .scratch/：$(echo $stray)"
   fi
   if [ -n "$problems" ]; then
     jq -n --arg r "收尾检查未通过：
@@ -59,7 +57,8 @@ $problems" '{decision: "block", reason: $r}'
   for dir in "$@"; do
     [ -n "$(git status --porcelain -- "$dir")" ] || continue
     tries=0
-    until git add -- "$dir" && git commit -q -m "docs(session): ${dir#????-??-??-}" -- "$dir" >/dev/null 2>&1; do
+    title=${dir##*/}; title=${title#??-??-}
+    until git add -- "$dir" && git commit -q -m "docs(session): $title" -- "$dir" >/dev/null 2>&1; do
       tries=$((tries + 1))
       [ "$tries" -lt 3 ] || { echo "auto-commit failed: $dir" >&2; break; }
       sleep 1

@@ -7,12 +7,12 @@ import sys
 from pathlib import Path
 from urllib.parse import unquote
 
-ROOT = Path(__file__).resolve().parents[2]
+from sessions import MAX_NAME_CHARS, ROOT, is_month, resolve_session, session_identity
+
 DOCS = ".agents/DOCS.md"
 FORMAT_ADOPTED = (
     "2026-11-08"  # sessions dated earlier are not checked; see DOCS.md "修改规则"
 )
-SESSION_DIR = re.compile(r"^(\d{4}-\d{2}-\d{2})-(.+)$")
 STATUS = re.compile(r"^状态：(进行中|已完成|搁置 — .+)$")
 TYPE = re.compile(r"^类型：(问答|调研|决策|排障|产出)$")
 REQUIRED_SECTIONS = ["## 结论", "## 背景", "## 产出", "## 待跟进"]
@@ -20,7 +20,6 @@ TYPE_SECTIONS = {"决策": "## 备选方案", "排障": "## 根因", "调研": "
 PLACEHOLDER = "（待填写）"
 LINK = re.compile(r"!?\[[^\]]*\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
 URL_SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
-MAX_NAME_CHARS = 10
 CONCLUSION_BUDGET = 300
 AGENTS_BUDGET = 1500
 LARGE_ASSET_BYTES = 10 * 1024 * 1024
@@ -31,32 +30,40 @@ def visible_chars(text: str) -> int:
     return len(re.sub(r"\s", "", text))
 
 
-def is_session_dir(name: str) -> bool:
-    return SESSION_DIR.match(name) is not None
-
-
 def check_session(session: Path, errors: list[str], warnings: list[str]) -> None:
     """Append rule violations of one session directory to errors/warnings."""
-    match = SESSION_DIR.match(session.name)
-    if match is None or match.group(1) < FORMAT_ADOPTED:
+    identity = session_identity(session)
+    if identity is None or not session.is_dir() or session.is_symlink():
+        errors.append(
+            f"[D1] {session} — 会话路径或日期无效，请用 chats/YYYY-MM/MM-DD-名称"
+        )
         return
+    full_date, name = identity
     summary = session / "SUMMARY.md"
-    where = f"{session.name}/SUMMARY.md"
+    relative = session.relative_to(ROOT)
+    where = f"{relative}/SUMMARY.md"
 
     def fail(rule: str, message: str) -> None:
         errors.append(f"[{rule}] {where} — {message}")
 
-    if len(match.group(2)) > MAX_NAME_CHARS:
-        errors.append(f"[D1] {session.name} — 会话名称超过 {MAX_NAME_CHARS} 个字")
+    if len(name) > MAX_NAME_CHARS:
+        errors.append(f"[D1] {relative} — 会话名称超过 {MAX_NAME_CHARS} 个字")
+    for folder in ("assets", ".scratch"):
+        if not (session / folder).is_dir() or (session / folder).is_symlink():
+            errors.append(f"[D1] {relative} — 缺少 {folder}/ 目录或目录是符号链接")
+    if (session / "agent_scratch").exists():
+        errors.append(f"[R1] {relative} — 临时目录必须使用 .scratch/")
     if not (session / ".session").is_file():
-        warnings.append(f"[S1] {session.name} — 没有 .session，无法给出续接命令")
+        warnings.append(f"[S1] {relative} — 没有 .session，无法给出续接命令")
     for asset in (session / "assets").rglob("*"):
         if asset.is_file() and asset.stat().st_size > LARGE_ASSET_BYTES:
             warnings.append(
                 f"[A1] {asset.relative_to(ROOT)} — 超过 10MB，考虑不放进 git"
             )
     if not summary.is_file():
-        errors.append(f"[D1] {session.name} — 缺少 SUMMARY.md")
+        errors.append(f"[D1] {relative} — 缺少 SUMMARY.md")
+        return
+    if full_date < FORMAT_ADOPTED:
         return
 
     lines = summary.read_text(encoding="utf-8").splitlines()
@@ -121,7 +128,7 @@ def git(*args: str) -> str:
 
 
 def stray_error(name: str) -> str:
-    return f"[R1] {name} — 根目录只能放 AGENTS.md、隐藏条目和会话目录，请移进会话目录"
+    return f"[R1] {name} — 根目录只能放 AGENTS.md、chats/ 和隐藏条目，请移进会话目录"
 
 
 def check_workspace(errors: list[str], warnings: list[str]) -> list[str]:
@@ -130,11 +137,31 @@ def check_workspace(errors: list[str], warnings: list[str]) -> list[str]:
     for entry in sorted(ROOT.iterdir()):
         if entry.name.startswith(".") or entry.name == "AGENTS.md":
             continue
-        if not (entry.is_dir() and is_session_dir(entry.name)):
+        if entry.name != "chats" or not entry.is_dir() or entry.is_symlink():
             errors.append(stray_error(entry.name))
+    scratch = ROOT / ".scratch"
+    if not scratch.is_dir() or scratch.is_symlink():
+        errors.append("[R1] .scratch/ — 根目录必须有临时目录，且不能是符号链接")
+    chats = ROOT / "chats"
+    if not chats.is_dir() or chats.is_symlink():
+        errors.append("[R1] chats/ — 缺少会话容器目录或目录是符号链接")
+        months = []
+    else:
+        months = sorted(chats.iterdir())
+    sessions: list[Path] = []
+    for month in months:
+        if month.name == ".DS_Store":
             continue
+        if not is_month(month.name) or not month.is_dir() or month.is_symlink():
+            errors.append(f"[R1] {month.relative_to(ROOT)} — 必须是 YYYY-MM 月目录")
+            continue
+        sessions.extend(
+            entry for entry in sorted(month.iterdir()) if entry.name != ".DS_Store"
+        )
+    for entry in sessions:
         check_session(entry, errors, warnings)
-        if entry.name[:10] < FORMAT_ADOPTED:
+        identity = session_identity(entry)
+        if identity is None or identity[0] < FORMAT_ADOPTED or entry.is_symlink():
             continue
         summary = entry / "SUMMARY.md"
         status = (
@@ -154,7 +181,7 @@ def check_workspace(errors: list[str], warnings: list[str]) -> list[str]:
                 if tool in RESUME
             ]
             report.append(
-                f"- {entry.name}：进行中"
+                f"- {entry.relative_to(ROOT)}：进行中"
                 + (f"，续接：`{commands[-1]}`" if commands else "")
             )
     if visible_chars((ROOT / "AGENTS.md").read_text(encoding="utf-8")) > AGENTS_BUDGET:
@@ -163,12 +190,19 @@ def check_workspace(errors: list[str], warnings: list[str]) -> list[str]:
         )
 
     changed: dict[str, int] = {}
-    for record in git("status", "--porcelain=v1", "-z", "--untracked-files=all").split(
-        "\0"
-    ):
-        if record:
-            top = record[3:].split("/", 1)[0]
-            changed[top] = changed.get(top, 0) + 1
+    records = iter(
+        git("status", "--porcelain=v1", "-z", "--untracked-files=all").split("\0")
+    )
+    for record in records:
+        if not record:
+            continue
+        parts = record[3:].split("/")
+        top = (
+            "/".join(parts[:3]) if parts[0] == "chats" and len(parts) > 3 else parts[0]
+        )
+        changed[top] = changed.get(top, 0) + 1
+        if "R" in record[:2] or "C" in record[:2]:
+            next(records, None)
     if report:
         report.insert(0, "未完成的会话：")
     if changed:
@@ -184,12 +218,19 @@ def check_staged(errors: list[str], warnings: list[str]) -> None:
     staged = git("diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z").split(
         "\0"
     )
-    tops = sorted({path.split("/", 1)[0] for path in staged if path})
-    for top in tops:
+    checked: set[Path] = set()
+    for path in staged:
+        if not path:
+            continue
+        parts = Path(path).parts
+        top = parts[0]
         if top.startswith(".") or top == "AGENTS.md":
             continue
-        if is_session_dir(top):
-            check_session(ROOT / top, errors, warnings)
+        if top == "chats" and len(parts) >= 4:
+            session = ROOT.joinpath(*parts[:3])
+            if session not in checked:
+                check_session(session, errors, warnings)
+                checked.add(session)
         else:
             errors.append(stray_error(top))
 
@@ -215,7 +256,10 @@ def main() -> None:
         check_staged(errors, warnings)
     elif args.sessions:
         for session in args.sessions:
-            check_session(ROOT / Path(session).name, errors, warnings)
+            try:
+                check_session(resolve_session(session), errors, warnings)
+            except ValueError as error:
+                errors.append(f"[D1] {error}")
     else:
         report = check_workspace(errors, warnings)
 
