@@ -192,15 +192,20 @@ def check_workspace(errors: list[str], warnings: list[str]) -> list[str]:
         )
 
     changed: dict[str, int] = {}
-    records = iter(git("status", "--porcelain=v1", "-z", "--untracked-files=all", repo=chats).split("\0"))
-    for record in records:
+    records: list[str] = []
+    if (chats / ".git").exists():
+        records = git(
+            "status", "--porcelain=v1", "-z", "--untracked-files=all", repo=chats
+        ).split("\0")
+    pending = iter(records)
+    for record in pending:
         if not record:
             continue
         parts = record[3:].split("/")
         top = "/".join(parts[:2]) if len(parts) > 2 else parts[0]
         changed[top] = changed.get(top, 0) + 1
         if "R" in record[:2] or "C" in record[:2]:
-            next(records, None)
+            next(pending, None)
     if report:
         report.insert(0, "未完成的会话：")
     if changed:
