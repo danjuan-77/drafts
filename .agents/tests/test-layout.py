@@ -202,6 +202,7 @@ class LayoutTests(unittest.TestCase):
     def test_start_and_stop_preserve_unrelated_staging(self) -> None:
         chat = self.make_chat("chats/2026-11/11-17-带 空格")
         self.run_command("git", "add", ".")
+        self.run_command("git", "commit", "-q", "-m", "test: initial")
         self.run_chat_command("git", "add", "-A")
         self.run_chat_command("git", "commit", "-q", "-m", "test: initial")
         (self.repo / ".unrelated").write_text("keep staged")
