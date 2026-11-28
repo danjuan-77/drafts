@@ -1,5 +1,6 @@
 import argparse
 import re
+import subprocess
 from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -76,8 +77,30 @@ def validate_key(key: str) -> None:
         raise ValueError("Invalid session key; use claude:<id> or codex:<id>")
 
 
+def ensure_chats_repo(dry_run: bool) -> None:
+    """Initialize chats/ as its own local-only git repo on a fresh clone of the skeleton."""
+    chats = ROOT / "chats"
+    if (chats / ".git").exists() or chats.is_symlink():
+        return
+    if dry_run:
+        print(f"would initialize local repo: {chats}")
+        return
+    chats.mkdir(exist_ok=True)
+    subprocess.run(
+        ["git", "init", "-q", "-b", "main", str(chats)], check=True
+    )
+    subprocess.run(
+        ["git", "-C", str(chats), "config", "core.hooksPath", "../.agents/githooks"],
+        check=True,
+    )
+    ignore = chats / ".gitignore"
+    if not ignore.exists():
+        ignore.write_text(".DS_Store\n.scratch/\n", encoding="utf-8")
+
+
 def create_session(name: str, key: str, dry_run: bool) -> Path:
     validate_key(key)
+    ensure_chats_repo(dry_run)
     if "/" in name or LEGACY.fullmatch(name):
         session = resolve_session(name)
         if not session.is_dir():
@@ -152,6 +175,7 @@ def main() -> None:
         elif args.command == "resolve":
             print(resolve_session(args.path))
         elif args.command == "prepare":
+            ensure_chats_repo(args.dry_run)
             directories = [ROOT / ".scratch", ROOT / "chats"]
             for session in iter_sessions():
                 directories.extend((session / "assets", session / ".scratch"))

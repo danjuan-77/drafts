@@ -121,9 +121,9 @@ def check_session(session: Path, errors: list[str], warnings: list[str]) -> None
             warnings.append(f"[W1] {where} — 结论超过 {CONCLUSION_BUDGET} 字")
 
 
-def git(*args: str) -> str:
+def git(*args: str, repo: Path = ROOT) -> str:
     return subprocess.run(
-        ["git", "-C", str(ROOT), *args], capture_output=True, text=True, check=True
+        ["git", "-C", str(repo), *args], capture_output=True, text=True, check=True
     ).stdout
 
 
@@ -150,13 +150,15 @@ def check_workspace(errors: list[str], warnings: list[str]) -> list[str]:
         months = sorted(chats.iterdir())
     sessions: list[Path] = []
     for month in months:
-        if month.name == ".DS_Store":
+        if month.name.startswith("."):
             continue
         if not is_month(month.name) or not month.is_dir() or month.is_symlink():
             errors.append(f"[R1] {month.relative_to(ROOT)} — 必须是 YYYY-MM 月目录")
             continue
         sessions.extend(
-            entry for entry in sorted(month.iterdir()) if entry.name != ".DS_Store"
+            entry
+            for entry in sorted(month.iterdir())
+            if not entry.name.startswith(".")
         )
     for entry in sessions:
         check_session(entry, errors, warnings)
@@ -190,16 +192,12 @@ def check_workspace(errors: list[str], warnings: list[str]) -> list[str]:
         )
 
     changed: dict[str, int] = {}
-    records = iter(
-        git("status", "--porcelain=v1", "-z", "--untracked-files=all").split("\0")
-    )
+    records = iter(git("status", "--porcelain=v1", "-z", "--untracked-files=all", repo=chats).split("\0"))
     for record in records:
         if not record:
             continue
         parts = record[3:].split("/")
-        top = (
-            "/".join(parts[:3]) if parts[0] == "chats" and len(parts) > 3 else parts[0]
-        )
+        top = "/".join(parts[:2]) if len(parts) > 2 else parts[0]
         changed[top] = changed.get(top, 0) + 1
         if "R" in record[:2] or "C" in record[:2]:
             next(records, None)
@@ -214,11 +212,28 @@ def check_workspace(errors: list[str], warnings: list[str]) -> list[str]:
 
 
 def check_staged(errors: list[str], warnings: list[str]) -> None:
-    """Check root entries and session directories touched by the staged change."""
-    staged = git("diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z").split(
-        "\0"
-    )
+    """Check root entries (outer repo) or session directories (chats repo) touched by the staged change."""
+    top_level = Path(
+        subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+    ).resolve()
+    staged = git(
+        "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z", repo=top_level
+    ).split("\0")
     checked: set[Path] = set()
+    if top_level == (ROOT / "chats").resolve():
+        for path in staged:
+            parts = Path(path).parts
+            if len(parts) >= 3 and is_month(parts[0]):
+                session = ROOT / "chats" / parts[0] / parts[1]
+                if session not in checked:
+                    check_session(session, errors, warnings)
+                    checked.add(session)
+        return
     for path in staged:
         if not path:
             continue
@@ -226,13 +241,7 @@ def check_staged(errors: list[str], warnings: list[str]) -> None:
         top = parts[0]
         if top.startswith(".") or top == "AGENTS.md":
             continue
-        if top == "chats" and len(parts) >= 4:
-            session = ROOT.joinpath(*parts[:3])
-            if session not in checked:
-                check_session(session, errors, warnings)
-                checked.add(session)
-        else:
-            errors.append(stray_error(top))
+        errors.append(stray_error(top))
 
 
 def main() -> None:

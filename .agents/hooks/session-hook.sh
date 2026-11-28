@@ -2,9 +2,11 @@
 # Shared Claude Code / Codex hook. Usage: session-hook.sh start|stop <claude|codex> (hook JSON on stdin).
 # start: print this session's key, its bound dir if resumed, and the workspace report.
 # stop:  check the dirs bound to this session (block once on failure), then commit them.
+# chats/ is its own local-only repository; session commits go there, never to the skeleton repo.
 # Rules and timing: .agents/DOCS.md
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
+chats="$root/chats"
 event=${1:?event} tool=${2:?tool}
 input=$(cat)
 sid=$(printf %s "$input" | jq -r '.session_id // empty')
@@ -55,10 +57,11 @@ $problems" '{decision: "block", reason: $r}'
     exit 0
   fi
   for dir in "$@"; do
-    [ -n "$(git status --porcelain -- "$dir")" ] || continue
+    relative=${dir#chats/}
+    [ -n "$(git -C "$chats" status --porcelain -- "$relative")" ] || continue
     tries=0
-    title=${dir##*/}; title=${title#??-??-}
-    until git add -- "$dir" && git commit -q -m "docs(session): $title" -- "$dir" >/dev/null 2>&1; do
+    title=${relative##*/}; title=${title#??-??-}
+    until git -C "$chats" add -- "$relative" && git -C "$chats" commit -q -m "docs(session): $title" -- "$relative" >/dev/null 2>&1; do
       tries=$((tries + 1))
       [ "$tries" -lt 3 ] || { echo "auto-commit failed: $dir" >&2; break; }
       sleep 1

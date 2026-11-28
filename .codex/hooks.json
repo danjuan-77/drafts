@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh '/Users/kevintu/Documents/00-Projects/00-Drafts/.agents/hooks/session-hook.sh' start codex",
+            "command": "d=$PWD; while [ \"$d\" != / ]; do [ -f \"$d/.agents/hooks/session-hook.sh\" ] && exec sh \"$d/.agents/hooks/session-hook.sh\" start codex; d=$(dirname \"$d\"); done; exit 0",
             "timeout": 10
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh '/Users/kevintu/Documents/00-Projects/00-Drafts/.agents/hooks/session-hook.sh' stop codex",
+            "command": "d=$PWD; while [ \"$d\" != / ]; do [ -f \"$d/.agents/hooks/session-hook.sh\" ] && exec sh \"$d/.agents/hooks/session-hook.sh\" stop codex; d=$(dirname \"$d\"); done; exit 0",
             "timeout": 10
           }
         ]

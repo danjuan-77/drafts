@@ -58,24 +58,28 @@
 
 ## 自动化与检查
 
+### 仓库结构
+
+根目录是**骨架仓库**，只跟踪 `AGENTS.md`、`.agents/`、`.claude/`、`.codex/`、`.gitignore`，可以推到远端；`chats/` 是**本地仓库**（`chats/.git`），不随骨架分发，对话内容只留在本机。两个仓库各自独立提交：骨架改动手动提交，会话目录由 Stop hook 自动提交进 `chats/`。`chats/` 不入根仓库的 `.gitignore`，靠脚本跳过隐藏条目来实现；新机器 clone 骨架后，`sessions.py prepare` 和 `new-session.sh` 会自动 `git init` 出本地 `chats/` 仓库并配好 `.gitignore` 和 hooks 路径。
+
 ### 脚本与 hooks
 
 | 文件 | 作用 |
 |---|---|
 | `.agents/bin/new-session.sh` | 建会话目录，写 SUMMARY 模板，把会话标识写入 `.session` |
-| `.agents/bin/sessions.py` | 统一解析路径、日期、创建、绑定查找；prepare 补齐不随 Git 保留的空目录 |
-| `.agents/tests/test-layout.py` | 在根目录 `.scratch/` 的隔离仓库验证目录与 hooks；运行后清理测试夹具 |
-| `.agents/bin/check.py` | 按下面的规则表检查，只报告，不改文件 |
+| `.agents/bin/sessions.py` | 统一解析路径、日期、创建、绑定查找；prepare 补齐空目录，必要时初始化本地 `chats/` 仓库 |
+| `.agents/tests/test-layout.py` | 在根目录 `.scratch/` 的隔离双仓库里验证目录与 hooks；运行后清理测试夹具 |
+| `.agents/bin/check.py` | 按下面的规则表检查，只报告，不改文件；从哪个仓库运行就查哪个仓库的暂存区 |
 | `.agents/hooks/session-hook.sh` | Claude Code（`.claude/settings.json`）和 Codex（`.codex/hooks.json`）共用的 hook 脚本 |
-| `.agents/githooks/pre-commit` | git 提交前检查（需要先运行 `git config core.hooksPath .agents/githooks`） |
+| `.agents/githooks/pre-commit` | git 提交前检查；两个仓库都指向它（根仓库 `.agents/githooks`，`chats/` 用 `../.agents/githooks`） |
 
 ### 什么时候检查
 
 | 时机 | 检查范围 | 结果 |
 |---|---|---|
 | SessionStart | 整个讨论区 | 先补齐空的 `assets/`、`.scratch/`，再报告问题、未完成会话和改动；保留正文及绑定 |
-| Stop（每轮结束） | 本会话绑定的目录，以及本会话在根目录新增的条目 | 不通过就让 agent 补一次；通过就自动提交会话目录 |
-| git pre-commit | 本次暂存涉及的会话目录，加上 `git diff --cached --check` | 不通过就拒绝提交 |
+| Stop（每轮结束） | 本会话绑定的目录，以及本会话在根目录新增的条目 | 不通过就让 agent 补一次；通过就把会话目录提交进 `chats/` 仓库 |
+| git pre-commit | 本次暂存涉及的会话目录（`chats/` 仓库）或根目录条目（骨架仓库），加上 `git diff --cached --check` | 不通过就拒绝提交 |
 | 手动运行 `python3 .agents/bin/check.py [会话目录…]` | 不带参数时检查全部 | 和 SessionStart 相同 |
 
 ### 规则
@@ -87,7 +91,7 @@
 | F2 | 错误 | 章节符合上文的格式要求；代码块里的 `##` 不算章节 |
 | F3 | 错误 | 没有残留的「（待填写）」 |
 | L1 | 错误 | 相对链接和图片指向的文件存在（不检查网址和 `#锚点`） |
-| R1 | 错误 | 根目录只有 `AGENTS.md`、`chats/` 和隐藏条目；`chats/` 下只有有效的月目录，月目录下只有有效会话；根目录和会话不得有 `agent_scratch/` |
+| R1 | 错误 | 根目录只有 `AGENTS.md`、`chats/` 和隐藏条目；`chats/` 下只有有效的月目录，月目录下只有有效会话；根目录和会话不得有 `agent_scratch/`；`chats/` 下以 `.` 开头的条目（如 `.git`、`.gitignore`）不算会话 |
 | W1 | 警告 | 结论超过 300 字，或 `AGENTS.md` 超过 1500 字 |
 | A1 | 警告 | `assets/` 里有超过 10MB 的文件，考虑不放进 git |
 | S1 | 警告 | 会话目录没有 `.session`，无法给出续接命令 |

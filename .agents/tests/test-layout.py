@@ -32,6 +32,16 @@ class LayoutTests(unittest.TestCase):
         self.run_command("git", "config", "user.name", "Layout Test")
         self.run_command("git", "config", "user.email", "layout-test@example.invalid")
         self.run_command("git", "config", "core.hooksPath", ".agents/githooks")
+        self.chats = self.repo / "chats"
+        self.run_command("git", "init", "-q", "-b", "main", "chats")
+        (self.chats / ".gitignore").write_text(".DS_Store\n.scratch/\n")
+        self.run_chat_command("git", "config", "user.name", "Layout Test")
+        self.run_chat_command(
+            "git", "config", "user.email", "layout-test@example.invalid"
+        )
+        self.run_chat_command(
+            "git", "config", "core.hooksPath", "../.agents/githooks"
+        )
 
     def tearDown(self) -> None:
         self.temporary.cleanup()
@@ -41,6 +51,13 @@ class LayoutTests(unittest.TestCase):
     ) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             arguments, cwd=self.repo, input=input_text, text=True, capture_output=True
+        )
+
+    def run_chat_command(
+        self, *arguments: str, input_text: str | None = None
+    ) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            arguments, cwd=self.chats, input=input_text, text=True, capture_output=True
         )
 
     def make_chat(
@@ -55,6 +72,14 @@ class LayoutTests(unittest.TestCase):
 
     def check(self, *arguments: str) -> subprocess.CompletedProcess[str]:
         return self.run_command("python3", ".agents/bin/check.py", *arguments)
+
+    def check_in_chats(self, *arguments: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["python3", "../.agents/bin/check.py", *arguments],
+            cwd=self.chats,
+            text=True,
+            capture_output=True,
+        )
 
     def hook(
         self, event: str, sid: str = "test", active: bool = False
@@ -159,9 +184,13 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(self.check("--staged").returncode, 0)
         tracked = self.run_command("git", "ls-files").stdout
         self.assertNotIn("private.txt", tracked)
+        self.assertNotIn("chats/", tracked)
+        self.run_chat_command("git", "add", "-A")
+        self.assertEqual(self.check_in_chats("--staged").returncode, 0)
+        self.assertNotIn("private.txt", self.run_chat_command("git", "ls-files").stdout)
         (chat / "SUMMARY.md").write_text(VALID_SUMMARY.replace("## 产出", "## 附件"))
-        self.run_command("git", "add", "chats")
-        self.assertNotEqual(self.check("--staged").returncode, 0)
+        self.run_chat_command("git", "add", "-A")
+        self.assertNotEqual(self.check_in_chats("--staged").returncode, 0)
 
     def test_relative_links_use_chat_directory(self) -> None:
         chat = self.make_chat()
@@ -173,8 +202,8 @@ class LayoutTests(unittest.TestCase):
     def test_start_and_stop_preserve_unrelated_staging(self) -> None:
         chat = self.make_chat("chats/2026-11/11-17-带 空格")
         self.run_command("git", "add", ".")
-        committed = self.run_command("git", "commit", "-q", "-m", "test: initial")
-        self.assertEqual(committed.returncode, 0, committed.stderr)
+        self.run_chat_command("git", "add", "-A")
+        self.run_chat_command("git", "commit", "-q", "-m", "test: initial")
         (self.repo / ".unrelated").write_text("keep staged")
         self.run_command("git", "add", ".unrelated")
         started = self.hook("start")
@@ -189,8 +218,13 @@ class LayoutTests(unittest.TestCase):
             ".unrelated",
         )
         self.assertEqual(
-            self.run_command("git", "log", "-1", "--format=%s").stdout.strip(),
+            self.run_chat_command(
+                "git", "show", "-s", "--format=%s", "HEAD"
+            ).stdout.strip(),
             "docs(session): 带 空格",
+        )
+        self.assertEqual(
+            self.run_chat_command("git", "status", "--porcelain").stdout.strip(), ""
         )
 
     def test_stop_blocks_stray_root_file_once(self) -> None:
@@ -223,6 +257,26 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual((chat / "SUMMARY.md").read_bytes(), summary)
         self.assertEqual((chat / ".session").read_bytes(), binding)
         self.assertEqual(self.check().returncode, 0)
+
+    def test_fresh_clone_initializes_local_chats_repo(self) -> None:
+        shutil.rmtree(self.chats)
+        created = self.run_command(
+            "sh", ".agents/bin/new-session.sh", "新会话", "codex:fresh"
+        )
+        self.assertEqual(created.returncode, 0, created.stderr)
+        self.assertTrue((self.chats / ".git").is_dir())
+        self.assertEqual(
+            self.run_chat_command("git", "branch", "--show-current").stdout.strip(),
+            "main",
+        )
+        self.assertEqual(
+            self.run_chat_command("git", "config", "core.hooksPath").stdout.strip(),
+            "../.agents/githooks",
+        )
+        self.assertTrue((self.chats / ".gitignore").is_file())
+        summary = self.chats / "2026-11" / created.stdout.strip().split("/")[-1]
+        self.assertTrue((summary / "SUMMARY.md").is_file())
+        self.assertTrue((summary / ".session").is_file())
 
 
 if __name__ == "__main__":

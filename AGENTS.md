@@ -9,8 +9,9 @@
 - **SUMMARY.md 按[文档规范](.agents/DOCS.md)写**：结论有变化就更新；问题解决后把状态改成「已完成」。
 - **上次没收尾的会话**：SessionStart 会把它们列出来。回到原会话续接，或者把状态标成「搁置」；不要在新会话里替它补总结。
 - **git 只在本地留档，主分支 `main`**：会话目录由 Stop hook 在检查通过后自动提交。改了 `AGENTS.md`、`.agents/` 或 hooks 配置，验证后手动提交（Conventional Commits）。push 前必须先确认。
+- **两个仓库，只共享骨架**：根目录是骨架仓库，只跟踪 `AGENTS.md`、`.agents/`、`.claude/`、`.codex/`、`.gitignore`，可以推到远端；`chats/` 是自己的本地仓库，不入骨架、不推送，对话内容只留在本机。Stop hook 只把会话提交进 `chats/`。
 - **同时开多个对话不用 worktree**：每个会话只写自己的目录；`AGENTS.md` 和 `.agents/` 同一时间只在一个会话里改。
 
 ## 自动化
 
-hooks、脚本和检查规则见 [.agents/DOCS.md](.agents/DOCS.md)。新 clone 下来后先运行一次 `git config core.hooksPath .agents/githooks`。
+hooks、脚本和检查规则见 [.agents/DOCS.md](.agents/DOCS.md)。新机器 clone 骨架仓库后运行一次 `git config core.hooksPath .agents/githooks`；`chats/` 的本地仓库由 `new-session.sh` 和 SessionStart 自动初始化，不用手动建。
