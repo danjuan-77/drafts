@@ -30,11 +30,13 @@ The first session creates `chats/` as a second git repository that stays on this
 
 ## Daily use
 
-1. Create the session with `.agents/bin/new-session.sh <title> <tool:session-id>`; the SessionStart hook prints the command with the current id filled in.
+Start Claude Code or Codex in the repository root and describe what you need. The rest happens without you handling it:
 
-2. Write `SUMMARY.md` in that directory: the conclusion first, then background, output, and follow-ups.
+1. The SessionStart hook prints this session's id and the command that creates its directory; on a resumed session it names the directory already bound to it.
+2. The agent creates `chats/YYYY-MM/MM-DD-title/` with that command, then writes `SUMMARY.md` and keeps updating it as the work goes.
+3. When the turn ends, the Stop hook checks the directory and commits it to `chats/`.
 
-3. End the turn. The Stop hook checks the directory and commits it to `chats/`.
+Apart from stating the request, you write nothing by hand. To pick an old topic back up, resume that session; the hook names the directory it is bound to.
 
 ## Layout
 

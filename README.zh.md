@@ -30,11 +30,13 @@ drafts 是一个本地工作区，放不属于任何项目的事：要查的问�
 
 ## 日常使用
 
-1. 用 `.agents/bin/new-session.sh <名称> <工具:会话标识>` 建会话；SessionStart hook 会打印填好当前标识的命令。
+在仓库根目录启动 Claude Code 或 Codex，说清楚要做什么。剩下的不用你动手：
 
-2. 在那个目录里写 `SUMMARY.md`：先写结论，再写背景、产出和待跟进。
+1. SessionStart hook 打印本会话的标识和建目录的命令；续接已有会话时，它直接指出绑定的是哪个目录。
+2. agent 用那条命令建出 `chats/YYYY-MM/MM-DD-名称/`，接着写 `SUMMARY.md`，并在过程中持续更新。
+3. 这一轮结束时，Stop hook 检查目录，通过后提交进 `chats/`。
 
-3. 结束这一轮。Stop hook 检查目录，通过后提交进 `chats/`。
+除了提出请求，你不需要手写任何东西。要接着聊旧话题，续接那次会话即可；hook 会指出它绑定的是哪个目录。
 
 ## 目录结构
 
