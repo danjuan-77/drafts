@@ -8,6 +8,7 @@
 
 | 文档 | 写什么 | 不写什么 |
 |---|---|---|
+| `README.md`、`README.zh.md` | 中文和英文两版总览：用途、安装、日常用法、目录结构 | 格式细节、检查规则 |
 | `AGENTS.md` | 每次会话都要遵守的规则，每条 1–3 行，附链接 | 格式细节、脚本行为、举例 |
 | `.agents/DOCS.md`（本文件） | 文档格式、写作规则、检查规则 | 某次会话的具体内容 |
 | 脚本头部注释 | 脚本怎么用、做什么 | 规则本身（链接本文件） |
@@ -60,7 +61,7 @@
 
 ### 仓库结构
 
-根目录是**骨架仓库**，只跟踪 `AGENTS.md`、`.agents/`、`.claude/`、`.codex/`、`.gitignore`，可以推到远端；`chats/` 是**本地仓库**（`chats/.git`），不随骨架分发，对话内容只留在本机。两个仓库各自独立提交：骨架改动手动提交，会话目录由 Stop hook 自动提交进 `chats/`。`chats/` 不入根仓库的 `.gitignore`，靠脚本跳过隐藏条目来实现；新机器 clone 骨架后，`sessions.py prepare` 和 `new-session.sh` 会自动 `git init` 出本地 `chats/` 仓库并配好 `.gitignore` 和 hooks 路径。
+根目录是**骨架仓库**，只跟踪 `AGENTS.md`、`README.md`、`README.zh.md`、`README.i18n.yaml`、`.agents/`、`.claude/`、`.codex/`、`.gitignore`，可以推到远端；`chats/` 是**本地仓库**（`chats/.git`），不随骨架分发，对话内容只留在本机。两个仓库各自独立提交：骨架改动手动提交，会话目录由 Stop hook 自动提交进 `chats/`。`chats/` 写进根仓库的 `.gitignore`，脚本也会跳过隐藏条目；新机器 clone 骨架后，`sessions.py prepare` 和 `new-session.sh` 会自动 `git init` 出本地 `chats/` 仓库并配好 `.gitignore` 和 hooks 路径。
 
 ### 脚本与 hooks
 
@@ -91,7 +92,7 @@
 | F2 | 错误 | 章节符合上文的格式要求；代码块里的 `##` 不算章节 |
 | F3 | 错误 | 没有残留的「（待填写）」 |
 | L1 | 错误 | 相对链接和图片指向的文件存在（不检查网址和 `#锚点`） |
-| R1 | 错误 | 根目录只有 `AGENTS.md`、`chats/` 和隐藏条目；`chats/` 下只有有效的月目录，月目录下只有有效会话；根目录和会话不得有 `agent_scratch/`；`chats/` 下以 `.` 开头的条目（如 `.git`、`.gitignore`）不算会话 |
+| R1 | 错误 | 根目录只有 `AGENTS.md`、`README.md`、`README.zh.md`、`README.i18n.yaml`、`chats/` 和隐藏条目；`chats/` 下只有有效的月目录，月目录下只有有效会话；根目录和会话不得有 `agent_scratch/`；`chats/` 下以 `.` 开头的条目（如 `.git`、`.gitignore`）不算会话 |
 | W1 | 警告 | 结论超过 300 字，或 `AGENTS.md` 超过 1500 字 |
 | A1 | 警告 | `assets/` 里有超过 10MB 的文件，考虑不放进 git |
 | S1 | 警告 | 会话目录没有 `.session`，无法给出续接命令 |

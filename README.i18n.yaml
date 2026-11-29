@@ -1,0 +1,26 @@
+# Bilingual record for README.md: a hash of each heading section in both languages, code blocks excluded.
+# After editing either side, update the other and run `mysop bilingual record` on either file.
+/drafts:
+  en: 23b4f414b2c1fd70
+  zh: a6db1b7777436b06
+/drafts/why-give-a-conversation-a-directory:
+  en: 1a07f699a00a2068
+  zh: 0d574f4311abf110
+/drafts/requirements:
+  en: fd99065dbefe452e
+  zh: 4883d409e0861da5
+/drafts/setup:
+  en: 522f8a28a9b29335
+  zh: a3f792a859ff70b4
+/drafts/daily-use:
+  en: d7e19617f137b1f6
+  zh: fb5e6d96bedcaeb8
+/drafts/layout:
+  en: bb50ccc80ffded6e
+  zh: a16bd45380d14371
+/drafts/rules:
+  en: e64f1af290d40c28
+  zh: 65b7074e6268ee27
+/drafts/checks:
+  en: f64cbb03526becde
+  zh: 87828582573bd6ee

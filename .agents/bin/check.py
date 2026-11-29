@@ -10,6 +10,7 @@ from urllib.parse import unquote
 from sessions import MAX_NAME_CHARS, ROOT, is_month, resolve_session, session_identity
 
 DOCS = ".agents/DOCS.md"
+ROOT_FILES = {"AGENTS.md", "README.md", "README.zh.md", "README.i18n.yaml"}
 FORMAT_ADOPTED = (
     "2026-11-08"  # sessions dated earlier are not checked; see DOCS.md "修改规则"
 )
@@ -128,14 +129,14 @@ def git(*args: str, repo: Path = ROOT) -> str:
 
 
 def stray_error(name: str) -> str:
-    return f"[R1] {name} — 根目录只能放 AGENTS.md、chats/ 和隐藏条目，请移进会话目录"
+    return f"[R1] {name} — 根目录只能放 AGENTS.md、README 和 chats/，请移进会话目录"
 
 
 def check_workspace(errors: list[str], warnings: list[str]) -> list[str]:
     """Check every session and the root; return extra report lines (unfinished sessions, uncommitted changes)."""
     report: list[str] = []
     for entry in sorted(ROOT.iterdir()):
-        if entry.name.startswith(".") or entry.name == "AGENTS.md":
+        if entry.name.startswith(".") or entry.name in ROOT_FILES:
             continue
         if entry.name != "chats" or not entry.is_dir() or entry.is_symlink():
             errors.append(stray_error(entry.name))
@@ -244,7 +245,7 @@ def check_staged(errors: list[str], warnings: list[str]) -> None:
             continue
         parts = Path(path).parts
         top = parts[0]
-        if top.startswith(".") or top == "AGENTS.md":
+        if top.startswith(".") or top in ROOT_FILES:
             continue
         errors.append(stray_error(top))
 

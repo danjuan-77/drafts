@@ -1,0 +1,78 @@
+# drafts
+
+English | [中文](README.zh.md)
+
+drafts is a local workspace for the work that belongs to no project: questions to research, errands to run, drafts worth keeping. Each conversation with an agent gets a directory with a written summary, and hooks keep the layout and the summaries consistent. It is built for one person working in Claude Code and Codex.
+
+## Why give a conversation a directory
+
+A session normally leaves one transcript in a store that belongs to the tool and is awkward to search later. This workspace keeps the part worth rereading: the question, the conclusion, the alternatives that were rejected, and the files that came out of it. The transcript stays where it is; the summary and the artifacts live in git.
+
+## Requirements
+
+- git and python3; the scripts use only the standard library
+- jq, used by the hooks
+- Claude Code, Codex, or both
+
+## Setup
+
+1. Clone the repository and enter it.
+
+2. Point git at the hooks that run before every commit:
+
+   ```bash
+   git config core.hooksPath .agents/githooks
+   ```
+
+3. Start Claude Code or Codex from the repository root. They read their hook configuration from `.claude/settings.json` and `.codex/hooks.json`, so there is nothing else to install.
+
+The first session creates `chats/` as a second git repository that stays on this machine.
+
+## Daily use
+
+1. Create the session with `.agents/bin/new-session.sh <title> <tool:session-id>`; the SessionStart hook prints the command with the current id filled in.
+
+2. Write `SUMMARY.md` in that directory: the conclusion first, then background, output, and follow-ups.
+
+3. End the turn. The Stop hook checks the directory and commits it to `chats/`.
+
+## Layout
+
+```text
+AGENTS.md
+README.md
+README.zh.md
+README.i18n.yaml
+.agents/
+.claude/
+.codex/
+chats/
+└── 2026-11/
+    └── 11-29-example/
+        ├── SUMMARY.md
+        ├── assets/
+        └── .scratch/
+```
+
+| Path | Contents |
+|---|---|
+| `chats/YYYY-MM/MM-DD-title/` | One conversation: `SUMMARY.md`, `assets/`, `.scratch/` |
+| `.agents/bin/` | `new-session.sh`, `sessions.py`, and `check.py` |
+| `.agents/hooks/` | The SessionStart and Stop hooks |
+| `.agents/githooks/` | The pre-commit check |
+| `.agents/tests/` | Tests for the layout and the hooks |
+
+The root repository is the one that gets published; it holds the rules, the scripts, and this README. `chats/` is local only, so conversations never leave the machine.
+
+## Rules
+
+The layout, the summary format, and every check live in [.agents/DOCS.md](.agents/DOCS.md). The rules an agent reads at the start of each session are in [AGENTS.md](AGENTS.md). Both are written in Chinese, the language this workspace is used in.
+
+Both README files share one structure: headings, tables, lists, and code blocks line up one to one. `README.i18n.yaml` records a hash per section to show which side has fallen behind; it comes from tooling the author keeps outside this repository, so a fork can delete it.
+
+## Checks
+
+```bash
+python3 .agents/tests/test-layout.py
+python3 .agents/bin/check.py
+```

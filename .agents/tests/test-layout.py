@@ -26,6 +26,8 @@ class LayoutTests(unittest.TestCase):
         )
         shutil.copy(ROOT / "AGENTS.md", self.repo)
         shutil.copy(ROOT / ".gitignore", self.repo)
+        for name in ("README.md", "README.zh.md", "README.i18n.yaml"):
+            shutil.copy(ROOT / name, self.repo)
         (self.repo / ".scratch").mkdir()
         (self.repo / "chats").mkdir()
         self.run_command("git", "init", "-q", "-b", "main")
@@ -170,6 +172,19 @@ class LayoutTests(unittest.TestCase):
         checked = self.check()
         self.assertNotEqual(checked.returncode, 0)
         self.assertIn("[R1]", checked.stdout)
+
+    def test_root_allows_readme_and_rejects_other_files(self) -> None:
+        self.make_chat()
+        allowed = self.check()
+        self.assertEqual(allowed.returncode, 0, allowed.stdout)
+        (self.repo / "NOTES.md").write_text("stray")
+        rejected = self.check()
+        self.assertNotEqual(rejected.returncode, 0)
+        self.assertIn("NOTES.md", rejected.stdout)
+        self.run_command("git", "add", "README.md")
+        self.assertEqual(self.check("--staged").returncode, 0)
+        self.run_command("git", "add", "NOTES.md")
+        self.assertNotEqual(self.check("--staged").returncode, 0)
 
     def test_legacy_scratch_is_rejected_inside_chat(self) -> None:
         chat = self.make_chat()
