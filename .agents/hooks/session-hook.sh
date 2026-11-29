@@ -47,8 +47,7 @@ stop)
     report=$(python3 .agents/bin/check.py "$@") || problems="$report"
   fi
   if [ -f "$marker" ]; then
-    stray=$(find . -mindepth 1 -maxdepth 1 -newer "$marker" ! -name '.*' ! -name AGENTS.md ! -name chats -exec basename {} \;)
-    [ -z "$stray" ] || problems="$problems${problems:+
+    stray=$(python3 .agents/bin/check.py --changed-since "$marker") || problems="$problems${problems:+
 }根目录有本次会话新增的条目，请移进会话目录的 assets/ 或 .scratch/：$(echo $stray)"
   fi
   if [ -n "$problems" ]; then

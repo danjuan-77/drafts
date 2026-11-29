@@ -186,6 +186,20 @@ class LayoutTests(unittest.TestCase):
         self.run_command("git", "add", "NOTES.md")
         self.assertNotEqual(self.check("--staged").returncode, 0)
 
+    def test_changed_since_ignores_readme_and_reports_stray(self) -> None:
+        self.make_chat()
+        marker = self.repo / ".scratch/marker"
+        marker.write_text("")
+        os.utime(marker, (1, 1))
+        (self.repo / "README.md").touch()
+        (self.repo / "AGENTS.md").touch()
+        quiet = self.check("--changed-since", str(marker))
+        self.assertEqual(quiet.returncode, 0, quiet.stdout)
+        (self.repo / "stray.txt").write_text("stray")
+        noisy = self.check("--changed-since", str(marker))
+        self.assertEqual(noisy.returncode, 1)
+        self.assertEqual(noisy.stdout.strip(), "stray.txt")
+
     def test_legacy_scratch_is_rejected_inside_chat(self) -> None:
         chat = self.make_chat()
         (chat / "agent_scratch").mkdir()

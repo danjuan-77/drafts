@@ -122,6 +122,18 @@ def check_session(session: Path, errors: list[str], warnings: list[str]) -> None
             warnings.append(f"[W1] {where} — 结论超过 {CONCLUSION_BUDGET} 字")
 
 
+def changed_root_entries(since: Path) -> list[str]:
+    """Root entries created or modified after `since`, excluding hidden ones and allowed names."""
+    cutoff = since.stat().st_mtime
+    changed = []
+    for entry in sorted(ROOT.iterdir()):
+        if entry.name.startswith(".") or entry.name in ROOT_FILES or entry.name == "chats":
+            continue
+        if entry.lstat().st_mtime > cutoff:
+            changed.append(entry.name)
+    return sorted(changed)
+
+
 def git(*args: str, repo: Path = ROOT) -> str:
     return subprocess.run(
         ["git", "-C", str(repo), *args], capture_output=True, text=True, check=True
@@ -262,7 +274,20 @@ def main() -> None:
     parser.add_argument(
         "--staged", action="store_true", help="check what the staged git change touches"
     )
+    parser.add_argument(
+        "--changed-since",
+        type=Path,
+        metavar="MARKER",
+        help="print root entries created or modified after MARKER, one per line",
+    )
     args = parser.parse_args()
+
+    if args.changed_since is not None:
+        found = changed_root_entries(args.changed_since)
+        if found:
+            print("\n".join(found))
+            sys.exit(1)
+        sys.exit(0)
 
     errors: list[str] = []
     warnings: list[str] = []

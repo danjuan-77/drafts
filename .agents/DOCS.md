@@ -70,7 +70,7 @@
 | `.agents/bin/new-session.sh` | 建会话目录，写 SUMMARY 模板，把会话标识写入 `.session` |
 | `.agents/bin/sessions.py` | 统一解析路径、日期、创建、绑定查找；prepare 补齐空目录，必要时初始化本地 `chats/` 仓库 |
 | `.agents/tests/test-layout.py` | 在根目录 `.scratch/` 的隔离双仓库里验证目录与 hooks；运行后清理测试夹具 |
-| `.agents/bin/check.py` | 按下面的规则表检查，只报告，不改文件；从哪个仓库运行就查哪个仓库的暂存区 |
+| `.agents/bin/check.py` | 按下面的规则表检查，只报告，不改文件；从哪个仓库运行就查哪个仓库的暂存区；`--changed-since <标记文件>` 列出之后新增的根目录条目 |
 | `.agents/hooks/session-hook.sh` | Claude Code（`.claude/settings.json`）和 Codex（`.codex/hooks.json`）共用的 hook 脚本 |
 | `.agents/githooks/pre-commit` | git 提交前检查；两个仓库都指向它（根仓库 `.agents/githooks`，`chats/` 用 `../.agents/githooks`） |
 
@@ -79,7 +79,7 @@
 | 时机 | 检查范围 | 结果 |
 |---|---|---|
 | SessionStart | 整个讨论区 | 先补齐空的 `assets/`、`.scratch/`，再报告问题、未完成会话和改动；保留正文及绑定 |
-| Stop（每轮结束） | 本会话绑定的目录，以及本会话在根目录新增的条目 | 不通过就让 agent 补一次；通过就把会话目录提交进 `chats/` 仓库 |
+| Stop（每轮结束） | 本会话绑定的目录，以及本会话在根目录新增的条目（`check.py --changed-since`，白名单同 R1） | 不通过就让 agent 补一次；通过就把会话目录提交进 `chats/` 仓库 |
 | git pre-commit | 本次暂存涉及的会话目录（`chats/` 仓库）或根目录条目（骨架仓库），加上 `git diff --cached --check` | 不通过就拒绝提交 |
 | 手动运行 `python3 .agents/bin/check.py [会话目录…]` | 不带参数时检查全部 | 和 SessionStart 相同 |
 
