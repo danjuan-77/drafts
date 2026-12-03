@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 MONTH = re.compile(r"^\d{4}-\d{2}$")
 CHAT = re.compile(r"^(\d{2})-(\d{2})-(.+)$")
 LEGACY = re.compile(r"^(\d{4}-\d{2}-\d{2})-(.+)$")
-SESSION_KEY = re.compile(r"^(claude|codex):[a-zA-Z0-9_-]+$")
+SESSION_KEY = re.compile(r"^(claude|codex|agy):[a-zA-Z0-9_-]+$")
 MAX_NAME_CHARS = 10
 
 
@@ -74,7 +74,7 @@ def resolve_session(argument: str) -> Path:
 
 def validate_key(key: str) -> None:
     if not SESSION_KEY.fullmatch(key):
-        raise ValueError("Invalid session key; use claude:<id> or codex:<id>")
+        raise ValueError("Invalid session key; use claude:<id>, codex:<id>, or agy:<id>")
 
 
 def ensure_chats_repo(dry_run: bool) -> None:

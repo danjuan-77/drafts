@@ -71,7 +71,7 @@
 | `.agents/bin/sessions.py` | 统一解析路径、日期、创建、绑定查找；prepare 补齐空目录，必要时初始化本地 `chats/` 仓库 |
 | `.agents/tests/test-layout.py` | 在根目录 `.scratch/` 的隔离双仓库里验证目录与 hooks；运行后清理测试夹具 |
 | `.agents/bin/check.py` | 按下面的规则表检查，只报告，不改文件；从哪个仓库运行就查哪个仓库的暂存区；`--changed-since <标记文件>` 列出之后新增的根目录条目 |
-| `.agents/hooks/session-hook.sh` | Claude Code（`.claude/settings.json`）和 Codex（`.codex/hooks.json`）共用的 hook 脚本 |
+| `.agents/hooks/session-hook.sh` | Claude Code（`.claude/settings.json`）、Codex（`.codex/hooks.json`）和 Antigravity（`.agents/hooks.json`）共用的 hook 脚本 |
 | `.agents/githooks/pre-commit` | git 提交前检查；两个仓库都指向它（根仓库 `.agents/githooks`，`chats/` 用 `../.agents/githooks`） |
 
 ### 什么时候检查

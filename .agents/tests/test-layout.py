@@ -304,9 +304,89 @@ class LayoutTests(unittest.TestCase):
             "../.agents/githooks",
         )
         self.assertTrue((self.chats / ".gitignore").is_file())
-        summary = self.chats / "2026-11" / created.stdout.strip().split("/")[-1]
+        summary = Path(created.stdout.strip())
         self.assertTrue((summary / "SUMMARY.md").is_file())
         self.assertTrue((summary / ".session").is_file())
+
+    def test_agy_hooks_start_stop_and_commit(self) -> None:
+        config = json.loads((self.repo / ".agents/hooks.json").read_text())
+        self.assertIn("session-hooks", config)
+        chat = self.make_chat("chats/2026-11/11-17-agy测试", key="agy:conv-1")
+        self.run_command("git", "add", ".")
+        self.run_command("git", "commit", "-q", "-m", "test: initial")
+        self.run_chat_command("git", "add", "-A")
+        self.run_chat_command("git", "commit", "-q", "-m", "test: initial")
+
+        started = self.run_command(
+            "sh",
+            ".agents/hooks/session-hook.sh",
+            "start",
+            "agy",
+            input_text=json.dumps({"conversationId": "conv-1"}),
+        )
+        self.assertEqual(started.returncode, 0, started.stderr)
+        start_payload = json.loads(started.stdout)
+        injected = start_payload["injectSteps"][0]["systemMessage"]["systemMessage"]
+        self.assertIn("本会话标识：agy:conv-1", injected)
+        self.assertIn("chats/2026-11/11-17-agy测试", injected)
+
+        # Unbound conversation should ask to continue once, then allow when continuationActive=true.
+        unbound = self.run_command(
+            "sh",
+            ".agents/hooks/session-hook.sh",
+            "stop",
+            "agy",
+            input_text=json.dumps({"conversationId": "conv-unbound", "continuationActive": False}),
+        )
+        self.assertEqual(unbound.returncode, 0, unbound.stderr)
+        self.assertEqual(json.loads(unbound.stdout)["decision"], "continue")
+
+        repeated = self.run_command(
+            "sh",
+            ".agents/hooks/session-hook.sh",
+            "stop",
+            "agy",
+            input_text=json.dumps({"conversationId": "conv-unbound", "continuationActive": True}),
+        )
+        self.assertEqual(repeated.returncode, 0, repeated.stderr)
+        self.assertEqual(json.loads(repeated.stdout), {})
+
+        canceled = self.run_command(
+            "sh",
+            ".agents/hooks/session-hook.sh",
+            "stop",
+            "agy",
+            input_text=json.dumps(
+                {"conversationId": "conv-unbound", "terminationReason": "USER_CANCELED"}
+            ),
+        )
+        self.assertEqual(canceled.returncode, 0, canceled.stderr)
+        self.assertEqual(json.loads(canceled.stdout), {})
+
+        # Bound conversation with valid edit should auto-commit and return {}.
+        (chat / "SUMMARY.md").write_text(VALID_SUMMARY.replace("完成。", "agy 已修改。"))
+        stopped = self.run_command(
+            "sh",
+            ".agents/hooks/session-hook.sh",
+            "stop",
+            "agy",
+            input_text=json.dumps(
+                {
+                    "conversationId": "conv-1",
+                    "continuationActive": False,
+                    "terminationReason": "NO_TOOL_CALL",
+                }
+            ),
+        )
+        self.assertEqual(stopped.returncode, 0, stopped.stderr)
+        self.assertEqual(json.loads(stopped.stdout), {})
+        self.assertEqual(
+            self.run_chat_command("git", "show", "-s", "--format=%s", "HEAD").stdout.strip(),
+            "docs(session): agy测试",
+        )
+        self.assertEqual(
+            self.run_chat_command("git", "status", "--porcelain").stdout.strip(), ""
+        )
 
 
 if __name__ == "__main__":

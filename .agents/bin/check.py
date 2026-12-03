@@ -24,7 +24,11 @@ URL_SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 CONCLUSION_BUDGET = 300
 AGENTS_BUDGET = 1500
 LARGE_ASSET_BYTES = 10 * 1024 * 1024
-RESUME = {"claude": "claude --resume {}", "codex": "codex resume {}"}
+RESUME = {
+    "claude": "claude --resume {}",
+    "codex": "codex resume {}",
+    "agy": "agy --resume {}",
+}
 
 
 def visible_chars(text: str) -> int:

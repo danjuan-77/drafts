@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-drafts 是一个本地工作区，放不属于任何项目的事：要查的问题、要跑的杂事、值得留下的草稿。每次和 agent 的对话占一个目录，写一份总结，hook 保证目录结构和总结格式始终一致。它面向一个人使用，配合 Claude Code 和 Codex。
+drafts 是一个本地工作区，放不属于任何项目的事：要查的问题、要跑的杂事、值得留下的草稿。每次和 agent 的对话占一个目录，写一份总结，hook 保证目录结构和总结格式始终一致。它面向一个人使用，配合 Claude Code、Codex 和 Antigravity。
 
 ## 为什么给对话一个目录
 
@@ -12,7 +12,7 @@ drafts 是一个本地工作区，放不属于任何项目的事：要查的问�
 
 - git 和 python3；脚本只用标准库
 - jq，hook 用到
-- Claude Code、Codex，或两者都有
+- Claude Code、Codex、Antigravity，或任意组合
 
 ## 安装
 
@@ -24,13 +24,13 @@ drafts 是一个本地工作区，放不属于任何项目的事：要查的问�
    git config core.hooksPath .agents/githooks
    ```
 
-3. 在仓库根目录启动 Claude Code 或 Codex。两者分别从 `.claude/settings.json` 和 `.codex/hooks.json` 读取 hook 配置，不用额外安装。
+3. 在仓库根目录启动 Claude Code、Codex 或 Antigravity。它们分别从 `.claude/settings.json`、`.codex/hooks.json` 和 `.agents/hooks.json` 读取 hook 配置，不用额外安装。
 
 第一次会话会把 `chats/` 建成第二个 git 仓库，只留在这台机器上。
 
 ## 日常使用
 
-在仓库根目录启动 Claude Code 或 Codex，说清楚要做什么。剩下的不用你动手：
+在仓库根目录启动 Claude Code、Codex 或 Antigravity，说清楚要做什么。剩下的不用你动手：
 
 1. SessionStart hook 打印本会话的标识和建目录的命令；续接已有会话时，它直接指出绑定的是哪个目录。
 2. agent 用那条命令建出 `chats/YYYY-MM/MM-DD-名称/`，接着写 `SUMMARY.md`，并在过程中持续更新。

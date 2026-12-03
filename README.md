@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-drafts is a local workspace for the work that belongs to no project: questions to research, errands to run, drafts worth keeping. Each conversation with an agent gets a directory with a written summary, and hooks keep the layout and the summaries consistent. It is built for one person working in Claude Code and Codex.
+drafts is a local workspace for the work that belongs to no project: questions to research, errands to run, drafts worth keeping. Each conversation with an agent gets a directory with a written summary, and hooks keep the layout and the summaries consistent. It is built for one person working in Claude Code, Codex, and Antigravity.
 
 ## Why give a conversation a directory
 
@@ -12,7 +12,7 @@ A session normally leaves one transcript in a store that belongs to the tool and
 
 - git and python3; the scripts use only the standard library
 - jq, used by the hooks
-- Claude Code, Codex, or both
+- Claude Code, Codex, Antigravity, or any combination of them
 
 ## Setup
 
@@ -24,13 +24,13 @@ A session normally leaves one transcript in a store that belongs to the tool and
    git config core.hooksPath .agents/githooks
    ```
 
-3. Start Claude Code or Codex from the repository root. They read their hook configuration from `.claude/settings.json` and `.codex/hooks.json`, so there is nothing else to install.
+3. Start Claude Code, Codex, or Antigravity from the repository root. They read their hook configuration from `.claude/settings.json`, `.codex/hooks.json`, and `.agents/hooks.json`, so there is nothing else to install.
 
 The first session creates `chats/` as a second git repository that stays on this machine.
 
 ## Daily use
 
-Start Claude Code or Codex in the repository root and describe what you need. The rest happens without you handling it:
+Start Claude Code, Codex, or Antigravity in the repository root and describe what you need. The rest happens without you handling it:
 
 1. The SessionStart hook prints this session's id and the command that creates its directory; on a resumed session it names the directory already bound to it.
 2. The agent creates `chats/YYYY-MM/MM-DD-title/` with that command, then writes `SUMMARY.md` and keeps updating it as the work goes.
